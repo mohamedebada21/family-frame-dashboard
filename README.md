@@ -2,6 +2,12 @@
 
 A local touchscreen family dashboard with a combined clock, weather and Queens prayer screen. Version 7.6 adds an on-frame radio relay for older media players that cannot connect to the HTTPS feeds.
 
+## Project at a glance
+
+A practical device-integration project: repurpose an older Android photo frame into a family information screen. The engineering work includes legacy browser compatibility, local storage, external data, ADB deployment, and audio troubleshooting.
+
+For a short demonstration and code reading guide, see the [portfolio walkthrough](docs/PORTFOLIO.md).
+
 ## Start here
 
 1. Follow [SETUP.md](SETUP.md) for a new Android device.
