@@ -2,6 +2,22 @@ import com.familyframe.dashboard.NetworkPolicy;
 
 public final class NetworkPolicyTest {
     public static void main(String[] args) {
+        if (!NetworkPolicy.isDashboardRequest("https://familyframe.local/", "GET", true)) {
+            throw new AssertionError("Bundled dashboard must load as an HTTPS document");
+        }
+        String[] documentRejected = {null, "data:text/html;charset=utf-8;base64,",
+            "https://familyframe.local/?file=secret", "https://familyframe.local/other",
+            "https://familyframe.local.attacker.test/", "https://familyframe.local@attacker.test/",
+            "http://familyframe.local/", "https://api.open-meteo.com/v1/forecast"};
+        for (String url : documentRejected) {
+            if (NetworkPolicy.isDashboardRequest(url, "GET", true)) {
+                throw new AssertionError("Unexpected document URL " + url);
+            }
+        }
+        if (NetworkPolicy.isDashboardRequest(NetworkPolicy.DASHBOARD_ORIGIN, "POST", true)
+                || NetworkPolicy.isDashboardRequest(NetworkPolicy.DASHBOARD_ORIGIN, "GET", false)) {
+            throw new AssertionError("Only top-level GET requests may load the native dashboard");
+        }
         String[] accepted = {
             "https://api.open-meteo.com/v1/forecast?latitude=40.7&longitude=-73.8",
             "https://geocoding-api.open-meteo.com/v1/search?name=Queens",
@@ -24,6 +40,6 @@ public final class NetworkPolicyTest {
         for (String value : rejected) {
             if (NetworkPolicy.permits(value)) throw new AssertionError("Allowed unexpected URL " + value);
         }
-        System.out.println("Passed native API allowlist and URL escape checks");
+        System.out.println("Passed bundled document routing, native API allowlist and URL escape checks");
     }
 }

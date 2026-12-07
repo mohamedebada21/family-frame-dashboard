@@ -49,6 +49,15 @@ Prayer preferences and the separate adhan recording still need to be saved separ
 
 ## Wyze v4 direct viewer test build
 
+Version **1.2.1-camera-test** fixes dashboard startup after a WebView engine update.
+The bundled HTML is served directly for the exact main-document GET request at
+`https://familyframe.local/`, before the external API filter runs. This preserves
+the previous localStorage origin and avoids the synthetic `data:text/html` load.
+Other top-level documents remain blocked. A native Retry / Frame menu dialog is
+available if loading fails. Update using `adb install -r`; do not uninstall the app
+or clear its data. This fix still needs verification on the physical frame and
+does not establish Wyze login or video compatibility.
+
 The `family-frame-camera.apk` test build (version 1.2) adds **Camera** beside the Frame button and **Frame → Wyze Camera**. It opens Wyze Web View inside a separate Android WebView and connects from the frame to Wyze over the internet. Daily camera viewing uses the frame and camera on Wi-Fi.
 
 ```bash

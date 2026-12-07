@@ -19,6 +19,7 @@ import android.webkit.JavascriptInterface;
 import android.webkit.JsResult;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -45,13 +46,15 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
-    private static final String ORIGIN = "https://familyframe.local/";
+    private static final String ORIGIN = NetworkPolicy.DASHBOARD_ORIGIN;
     private static final int PICK_FILE = 10;
     private static final int PICK_ADHAN = 11;
     private static final int BACKUP_LIMIT = 6500000;
     private static final int AUDIO_LIMIT = 32 * 1024 * 1024;
     private final ExecutorService files = Executors.newSingleThreadExecutor();
     private WebView web;
+    private volatile byte[] dashboardDocument;
+    private AlertDialog loadError;
     private ValueCallback<Uri[]> fileSelection;
     private AlertDialog options;
     private final Handler navigation = new Handler(Looper.getMainLooper());
@@ -89,8 +92,11 @@ public final class MainActivity extends Activity {
 
     private void loadDashboard() {
         try (InputStream input = getAssets().open("family-calendar.html")) {
-            String html = new String(readLimited(input, 2 * 1024 * 1024), StandardCharsets.UTF_8);
-            web.loadDataWithBaseURL(ORIGIN, html, "text/html", "UTF-8", ORIGIN);
+            dashboardDocument = readLimited(input, 2 * 1024 * 1024);
+            // Serve the bundled document explicitly. Some WebView updates expose the
+            // synthetic loadDataWithBaseURL request to the strict request filter.
+            // Keep the original HTTPS origin so existing localStorage remains available.
+            web.loadUrl(ORIGIN);
         } catch (IOException error) {
             new AlertDialog.Builder(this).setTitle("Dashboard could not open")
                     .setMessage("Restart Family Frame or reinstall the APK with adb install -r.")
@@ -359,6 +365,16 @@ public final class MainActivity extends Activity {
 
         @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             String url = request.getUrl().toString();
+            if (NetworkPolicy.isDashboardRequest(url, request.getMethod(), request.isForMainFrame())) {
+                byte[] document = dashboardDocument;
+                return document == null
+                        ? response("text/plain", 503, "Service Unavailable", new byte[0])
+                        : response("text/html", 200, "OK", document);
+            }
+            // The bridge belongs only to the bundled document, never an API response.
+            if (request.isForMainFrame()) {
+                return response("text/plain", 403, "Forbidden", new byte[0]);
+            }
             if (url.equals("http://127.0.0.1:8768/cairo.mp3")
                     || url.equals("http://127.0.0.1:8768/adhan.mp3")
                     || url.startsWith("data:image/") || url.startsWith("data:audio/")) return null;
@@ -384,6 +400,21 @@ public final class MainActivity extends Activity {
             } finally {
                 if (connection != null) connection.disconnect();
             }
+        }
+        @Override public void onReceivedError(WebView view, WebResourceRequest request,
+                WebResourceError error) {
+            if (!request.isForMainFrame()) return;
+            Log.w("FamilyFrame", "Dashboard load error " + error.getErrorCode());
+            view.post(() -> {
+                if (isFinishing() || isDestroyed() || (loadError != null && loadError.isShowing())) return;
+                loadError = new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Dashboard could not open")
+                        .setMessage("The local page could not load (error " + error.getErrorCode()
+                                + "). Retry, or use the Frame menu to reach device settings.")
+                        .setPositiveButton("Retry", (dialog, which) -> loadDashboard())
+                        .setNegativeButton("Frame menu", (dialog, which) -> showOptions()).create();
+                loadError.show();
+            });
         }
         // TLS errors use WebView's default cancellation. Certificate validation stays enabled.
     }
