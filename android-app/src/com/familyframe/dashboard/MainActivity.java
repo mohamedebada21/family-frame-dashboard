@@ -57,6 +57,7 @@ public final class MainActivity extends Activity {
     private final Handler navigation = new Handler(Looper.getMainLooper());
     private Runnable pendingExternal;
     private boolean awaitingReturnPermission;
+    private boolean cameraOpening;
     private final Runnable permissionTimeout = () -> startActivity(
             new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP));
 
@@ -99,6 +100,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        cameraOpening = false;
         navigation.removeCallbacks(permissionTimeout);
         FrameService.hideReturn(this);
         if (awaitingReturnPermission) {
@@ -132,7 +134,7 @@ public final class MainActivity extends Activity {
         if (isFinishing() || (options != null && options.isShowing())) return;
         String[] actions = {"Return to dashboard", "Wi-Fi settings", "Date and time settings",
                 "Media volume", "Choose adhan MP3", "Import copied backup",
-                "Import copied adhan", "Set Family Frame as Home", "Restart dashboard"};
+                "Import copied adhan", "Set Family Frame as Home", "Restart dashboard", "Wyze Camera"};
         options = new AlertDialog.Builder(this).setTitle("Family Frame")
                 .setItems(actions, (dialog, index) -> {
                     switch (index) {
@@ -145,10 +147,26 @@ public final class MainActivity extends Activity {
                         case 6: importCopied("adhan.mp3", true); break;
                         case 7: openSettings(Settings.ACTION_HOME_SETTINGS); break;
                         case 8: loadDashboard(); break;
+                        case 9: openCamera(); break;
                         default: break;
                     }
                 }).setNegativeButton("Close", null).create();
         options.show();
+    }
+
+    private void openCamera() {
+        if (cameraOpening) return;
+        cameraOpening = true;
+        web.evaluateJavascript("window.prepareFrameCamera()", result -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (!"true".equals(result)) {
+                cameraOpening = false;
+                message("Finish or stop adhan before opening the camera.");
+                return;
+            }
+            web.onPause();
+            startActivity(new Intent(this, CameraActivity.class));
+        });
     }
 
     private void openSettings(String action) {
@@ -400,6 +418,7 @@ public final class MainActivity extends Activity {
     }
 
     private final class NativeActions {
+        @JavascriptInterface public void openCamera() { runOnUiThread(() -> MainActivity.this.openCamera()); }
         @JavascriptInterface public void showSettings() { runOnUiThread(() -> showOptions()); }
         @JavascriptInterface public void chooseAdhan() { runOnUiThread(() -> MainActivity.this.chooseAdhan()); }
         @JavascriptInterface public void exportBackup(String json) {

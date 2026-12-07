@@ -7,6 +7,7 @@ python3 "$root/prepare_assets.py" "$work/assets"
 node "$root/tests/dashboard.cjs" "$work/assets/family-calendar.html"
 node "$root/../tests/meal-weather.cjs" "$work/assets/family-calendar.html"
 sources=("$root/src/com/familyframe/dashboard/NetworkPolicy.java"
+  "$root/src/com/familyframe/dashboard/CameraPolicy.java"
   "$root/../android-relay/src/com/familyframe/radio/RelayServer.java"
   "$root"/tests/*.java)
 if [ -n "${ECJ_JAR:-}" ]; then
@@ -16,3 +17,4 @@ else
 fi
 java -cp "$work/classes" NetworkPolicyTest
 java -cp "$work/classes" RelayServerTest
+java -cp "$work/classes" CameraPolicyTest
