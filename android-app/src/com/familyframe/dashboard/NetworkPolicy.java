@@ -5,7 +5,12 @@ import java.net.URISyntaxException;
 
 /** Fixed API endpoints used by the bundled dashboard. */
 public final class NetworkPolicy {
+    public static final String DASHBOARD_ORIGIN = "https://familyframe.local/";
     private NetworkPolicy() {}
+
+    public static boolean isDashboardRequest(String url, String method, boolean mainFrame) {
+        return mainFrame && "GET".equals(method) && DASHBOARD_ORIGIN.equals(url);
+    }
 
     public static boolean permits(String value) {
         try {

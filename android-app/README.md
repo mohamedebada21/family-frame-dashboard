@@ -47,6 +47,32 @@ adb pull /sdcard/Android/data/com.familyframe.dashboard/files/backups ~/Download
 
 Prayer preferences and the separate adhan recording still need to be saved separately. App data, imported audio and these external folders are removed if you uninstall Family Frame. Use `adb install -r` with an APK signed with the same signing key for updates.
 
+## Wyze v4 direct viewer test build
+
+Version **1.2.1-camera-test** fixes dashboard startup after a WebView engine update.
+The bundled HTML is served directly for the exact main-document GET request at
+`https://familyframe.local/`, before the external API filter runs. This preserves
+the previous localStorage origin and avoids the synthetic `data:text/html` load.
+Other top-level documents remain blocked. A native Retry / Frame menu dialog is
+available if loading fails. Update using `adb install -r`; do not uninstall the app
+or clear its data. This fix still needs verification on the physical frame and
+does not establish Wyze login or video compatibility.
+
+The `family-frame-camera.apk` test build (version 1.2) adds **Camera** beside the Frame button and **Frame → Wyze Camera**. It opens Wyze Web View inside a separate Android WebView and connects from the frame to Wyze over the internet. Daily camera viewing uses the frame and camera on Wi-Fi.
+
+```bash
+adb install -r ~/Downloads/family-frame-camera.apk
+adb shell am start -n com.familyframe.dashboard/.MainActivity
+```
+
+Tap **Camera**, sign in on Wyze's own page with your Wyze account and select the v4 camera. Keep your password and verification codes private. The native toolbar shows the current Wyze hostname, a **Dashboard** return button and **Reload**. Use the Wyze page to sign out when needed. Native microphone/camera capture requests are denied. This version targets live viewing. Two-way talk is outside this test build.
+
+**Compatibility is unverified on the physical frame.** Wyze recommends current Chrome. The reference frame has WebView/Chrome 44, which lacks modern JavaScript used by many current sites. The viewer checks basic script and WebRTC features and displays a browser warning when they are missing. A page loading or a successful sign-in does not establish live video playback. If the page stays blank, shows an unsupported-browser message or never plays video, report that outcome before relying on it. This APK bundles the viewer UI and uses the device's existing WebView engine.
+
+The camera WebView has no `FrameNative` bridge, denies file/content URL access, restricts navigation to Wyze HTTPS hosts, and cancels certificate errors. Radio pauses before opening Camera. An active adhan must finish or be stopped before opening it. Test automatic adhan again after returning to the dashboard, where its foreground schedule runs.
+
+Wyze lists v4 support for Web View and permits selecting one live camera per month on a free account. Availability and account requirements are controlled by Wyze. [Wyze Web View](https://support.wyze.com/hc/en-us/articles/4410968629275-What-is-Wyze-Web-View) · [Supported cameras](https://support.wyze.com/hc/en-us/articles/24061033508123-Which-Wyze-Cams-are-compatible-with-Wyze-Web-View)
+
 ## Runtime behavior
 
 Version 1.1 also includes an editable weekly meal plan on the dashboard and simultaneous Fahrenheit/Celsius weather. Use Meals or the dashboard weekly card to plan breakfast, lunch and dinner. Clock settings chooses which temperature unit appears first.
